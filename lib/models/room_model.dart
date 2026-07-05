@@ -1,129 +1,83 @@
 class Room {
-  final String id;
+  final int id;
   final String name;
+  final String category;
   final String description;
   final double price;
   final String imageUrl;
+  final List<String> gallery;
   final double rating;
   final int reviewCount;
   final List<String> facilities;
   final int capacity;
   final int bedCount;
   final double size; // m²
+  final bool isAvailable;
 
   Room({
     required this.id,
     required this.name,
+    required this.category,
     required this.description,
     required this.price,
     required this.imageUrl,
+    this.gallery = const [],
     required this.rating,
     required this.reviewCount,
     required this.facilities,
     required this.capacity,
     required this.bedCount,
     required this.size,
+    this.isAvailable = true,
   });
-}
 
-// Data dummy untuk 1 hotel
-class HotelData {
-  static const String hotelName = "Grand Hyatt Jakarta";
-  static const String hotelAddress = "Jl. Jend. Sudirman Kav. 28, Jakarta";
-  static const String hotelPhone = "+62 21 5788 1234";
+  factory Room.fromJson(Map<String, dynamic> json) {
+    return Room(
+      id: json['id'] is int
+          ? json['id']
+          : int.tryParse(json['id'].toString()) ?? 0,
+      name: json['name']?.toString() ?? '',
+      category: json['category']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      price: (json['price'] as num?)?.toDouble() ?? 0,
+      imageUrl: json['image_url']?.toString() ?? '',
+      gallery:
+          (json['gallery'] as List?)?.map((e) => e.toString()).toList() ??
+          const [],
+      rating: (json['rating'] as num?)?.toDouble() ?? 0,
+      reviewCount: json['review_count'] is int
+          ? json['review_count']
+          : int.tryParse(json['review_count']?.toString() ?? '0') ?? 0,
+      facilities:
+          (json['facilities'] as List?)?.map((e) => e.toString()).toList() ??
+          const [],
+      capacity: json['capacity'] is int
+          ? json['capacity']
+          : int.tryParse(json['capacity']?.toString() ?? '1') ?? 1,
+      bedCount: json['bed_count'] is int
+          ? json['bed_count']
+          : int.tryParse(json['bed_count']?.toString() ?? '1') ?? 1,
+      size: (json['size'] as num?)?.toDouble() ?? 0,
+      isAvailable: json['is_available'] ?? true,
+    );
+  }
 
-  static List<Room> rooms = [
-    Room(
-      id: "1",
-      name: "Deluxe Room",
-      description:
-          "Kamar nyaman dengan pemandangan kota, cocok untuk perjalanan bisnis.",
-      price: 850000,
-      imageUrl:
-          "https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=800",
-      rating: 4.5,
-      reviewCount: 128,
-      facilities: ["WiFi", "AC", "TV", "Minibar", "Safe Box"],
-      capacity: 2,
-      bedCount: 1,
-      size: 32,
-    ),
-    Room(
-      id: "2",
-      name: "Deluxe Ocean View",
-      description:
-          "Kamar deluxe dengan pemandangan laut yang memukau dari balkon pribadi.",
-      price: 1200000,
-      imageUrl:
-          "https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800",
-      rating: 4.8,
-      reviewCount: 95,
-      facilities: ["WiFi", "AC", "TV", "Minibar", "Balkon", "Bathtub"],
-      capacity: 2,
-      bedCount: 1,
-      size: 38,
-    ),
-    Room(
-      id: "3",
-      name: "Executive Suite",
-      description:
-          "Suite mewah dengan ruang tamu terpisah dan layanan butler 24 jam.",
-      price: 2500000,
-      imageUrl:
-          "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800",
-      rating: 4.9,
-      reviewCount: 67,
-      facilities: [
-        "WiFi",
-        "AC",
-        "TV",
-        "Minibar",
-        "Living Room",
-        "Butler",
-        "Jacuzzi",
-      ],
-      capacity: 3,
-      bedCount: 2,
-      size: 65,
-    ),
-    Room(
-      id: "4",
-      name: "Presidential Suite",
-      description:
-          "Suite terbaik kami dengan pemandangan panorama dan fasilitas premium.",
-      price: 5000000,
-      imageUrl:
-          "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800",
-      rating: 5.0,
-      reviewCount: 42,
-      facilities: [
-        "WiFi",
-        "AC",
-        "TV",
-        "Minibar",
-        "Living Room",
-        "Butler",
-        "Jacuzzi",
-        "Dining Room",
-      ],
-      capacity: 4,
-      bedCount: 2,
-      size: 120,
-    ),
-    Room(
-      id: "5",
-      name: "Family Room",
-      description:
-          "Kamar luas untuk keluarga dengan 2 tempat tidur dan area bermain anak.",
-      price: 1500000,
-      imageUrl:
-          "https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=800",
-      rating: 4.7,
-      reviewCount: 83,
-      facilities: ["WiFi", "AC", "TV", "Minibar", "Kids Area", "Extra Bed"],
-      capacity: 4,
-      bedCount: 2,
-      size: 48,
-    ),
-  ];
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'category': category,
+      'description': description,
+      'price': price,
+      'image_url': imageUrl,
+      'gallery': gallery,
+      'rating': rating,
+      'review_count': reviewCount,
+      'facilities': facilities,
+      'capacity': capacity,
+      'bed_count': bedCount,
+      'size': size,
+      'is_available': isAvailable,
+    };
+  }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'config/theme.dart';
-import 'screens/auth/login_screen.dart';
+import '../screens/splash_screen.dart';
 
 void main() {
   runApp(const HotelApp());
@@ -12,10 +12,10 @@ class HotelApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Grand Hyatt - Booking App',
+      title: 'SiHotel - Booking App',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: const LoginScreen(),
+      home: const SplashScreen(),
     );
   }
 }

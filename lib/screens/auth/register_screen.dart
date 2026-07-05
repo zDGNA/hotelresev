@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
+import '../../services/auth_service.dart';
+import '../../services/api_exception.dart';
 import '../home/home_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -15,7 +17,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _isLoading = false;
+
+  Map<String, String?> _serverErrors = {};
 
   @override
   void dispose() {
@@ -23,16 +29,52 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
-  void _handleRegister() {
-    if (_formKey.currentState!.validate()) {
+  Future<void> _handleRegister() async {
+    setState(() => _serverErrors = {});
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+    try {
+      await AuthService.instance.register(
+        name: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        phone: _phoneController.text.trim(),
+        password: _passwordController.text,
+        passwordConfirmation: _confirmPasswordController.text,
+      );
+      if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const HomeScreen()),
       );
+    } on ApiException catch (e) {
+      setState(() {
+        _serverErrors = {
+          'name': e.errorFor('name'),
+          'email': e.errorFor('email'),
+          'phone': e.errorFor('phone'),
+          'password': e.errorFor('password'),
+        };
+      });
+      _formKey.currentState!.validate();
+      if (_serverErrors.values.every((v) => v == null)) {
+        _showSnackBar(e.message);
+      }
+    } catch (e) {
+      _showSnackBar(e.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: AppTheme.dangerColor),
+    );
   }
 
   @override
@@ -65,38 +107,51 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 32),
                 TextFormField(
                   controller: _nameController,
+                  enabled: !_isLoading,
                   decoration: const InputDecoration(
                     hintText: "Nama Lengkap",
                     prefixIcon: Icon(Icons.person_outline),
                   ),
-                  validator: (value) => value!.isEmpty ? 'Masukkan nama' : null,
+                  validator: (value) {
+                    if (value == null || value.isEmpty) return 'Masukkan nama';
+                    return _serverErrors['name'];
+                  },
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
+                  enabled: !_isLoading,
                   decoration: const InputDecoration(
                     hintText: "Email",
                     prefixIcon: Icon(Icons.email_outlined),
                   ),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Masukkan email' : null,
+                  validator: (value) {
+                    if (value == null || value.isEmpty) return 'Masukkan email';
+                    if (!value.contains('@')) return 'Email tidak valid';
+                    return _serverErrors['email'];
+                  },
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
+                  enabled: !_isLoading,
                   decoration: const InputDecoration(
                     hintText: "No. Telepon",
                     prefixIcon: Icon(Icons.phone_outlined),
                   ),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Masukkan no. telepon' : null,
+                  validator: (value) {
+                    if (value == null || value.isEmpty)
+                      return 'Masukkan no. telepon';
+                    return _serverErrors['phone'];
+                  },
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
+                  enabled: !_isLoading,
                   decoration: InputDecoration(
                     hintText: "Password",
                     prefixIcon: const Icon(Icons.lock_outlined),
@@ -113,16 +168,45 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                     ),
                   ),
-                  validator: (value) =>
-                      value!.length < 6 ? 'Password minimal 6 karakter' : null,
+                  validator: (value) {
+                    if (value == null || value.length < 6) {
+                      return 'Password minimal 6 karakter';
+                    }
+                    return _serverErrors['password'];
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _confirmPasswordController,
+                  obscureText: _obscurePassword,
+                  enabled: !_isLoading,
+                  decoration: const InputDecoration(
+                    hintText: "Konfirmasi Password",
+                    prefixIcon: Icon(Icons.lock_outlined),
+                  ),
+                  validator: (value) {
+                    if (value != _passwordController.text) {
+                      return 'Konfirmasi password tidak sama';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 32),
                 ElevatedButton(
-                  onPressed: _handleRegister,
+                  onPressed: _isLoading ? null : _handleRegister,
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                   ),
-                  child: const Text("Daftar"),
+                  child: _isLoading
+                      ? const SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text("Daftar"),
                 ),
               ],
             ),

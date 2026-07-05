@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
+import '../../services/auth_service.dart';
+import '../../services/api_exception.dart';
 import '../home/home_screen.dart';
 import 'register_screen.dart';
 
@@ -15,6 +17,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _isLoading = false;
+  String? _serverEmailError;
+  String? _serverPasswordError;
 
   @override
   void dispose() {
@@ -23,13 +28,44 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _handleLogin() {
-    if (_formKey.currentState!.validate()) {
+  Future<void> _handleLogin() async {
+    setState(() {
+      _serverEmailError = null;
+      _serverPasswordError = null;
+    });
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+    try {
+      await AuthService.instance.login(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const HomeScreen()),
       );
+    } on ApiException catch (e) {
+      setState(() {
+        _serverEmailError = e.errorFor('email');
+        _serverPasswordError = e.errorFor('password');
+      });
+      _formKey.currentState!.validate();
+      if (_serverEmailError == null && _serverPasswordError == null) {
+        _showSnackBar(e.message);
+      }
+    } catch (e) {
+      _showSnackBar(e.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: AppTheme.dangerColor),
+    );
   }
 
   @override
@@ -42,11 +78,10 @@ class _LoginScreenState extends State<LoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 40),
-              // Logo Hotel
               Icon(Icons.hotel, size: 64, color: AppTheme.primaryColor),
               const SizedBox(height: 16),
               Text(
-                "Grand Hyatt",
+                "SiHotel",
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: AppTheme.primaryColor,
@@ -61,7 +96,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 48),
 
-              // Form Login
               Form(
                 key: _formKey,
                 child: Column(
@@ -69,6 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
+                      enabled: !_isLoading,
                       decoration: const InputDecoration(
                         hintText: "Email",
                         prefixIcon: Icon(Icons.email_outlined),
@@ -80,13 +115,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         if (!value.contains('@')) {
                           return 'Email tidak valid';
                         }
-                        return null;
+                        return _serverEmailError;
                       },
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _passwordController,
                       obscureText: _obscurePassword,
+                      enabled: !_isLoading,
                       decoration: InputDecoration(
                         hintText: "Password",
                         prefixIcon: const Icon(Icons.lock_outlined),
@@ -110,24 +146,33 @@ class _LoginScreenState extends State<LoginScreen> {
                         if (value.length < 6) {
                           return 'Password minimal 6 karakter';
                         }
-                        return null;
+                        return _serverPasswordError;
                       },
                     ),
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () {},
+                        onPressed: _isLoading ? null : () {},
                         child: const Text("Lupa Password?"),
                       ),
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton(
-                      onPressed: _handleLogin,
+                      onPressed: _isLoading ? null : _handleLogin,
                       style: ElevatedButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
                       ),
-                      child: const Text("Masuk"),
+                      child: _isLoading
+                          ? const SizedBox(
+                              height: 22,
+                              width: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text("Masuk"),
                     ),
                   ],
                 ),
@@ -142,14 +187,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const RegisterScreen(),
-                        ),
-                      );
-                    },
+                    onTap: _isLoading
+                        ? null
+                        : () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const RegisterScreen(),
+                              ),
+                            );
+                          },
                     child: const Text(
                       "Daftar",
                       style: TextStyle(

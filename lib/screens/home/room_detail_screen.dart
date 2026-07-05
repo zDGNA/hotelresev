@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 import '../../models/room_model.dart';
+import '../../models/booking_model.dart';
+import '../../services/booking_service.dart';
+import '../../services/api_exception.dart';
+import '../../utils/formatters.dart';
 
 class RoomDetailScreen extends StatefulWidget {
   final Room room;
@@ -16,13 +20,101 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
   DateTime _checkOut = DateTime.now().add(const Duration(days: 1));
   int _guests = 1;
   bool _isFavorite = false;
+  bool _isBooking = false;
 
-  int get _nights {
-    return _checkOut.difference(_checkIn).inDays;
+  int get _nights => _checkOut.difference(_checkIn).inDays;
+  double get _totalPrice => widget.room.price * _nights;
+
+  Future<void> _handleBooking() async {
+    setState(() => _isBooking = true);
+    try {
+      final booking = await BookingService.instance.createBooking(
+        BookingRequest(
+          roomId: widget.room.id,
+          checkIn: _checkIn,
+          checkOut: _checkOut,
+          guests: _guests,
+        ),
+      );
+      if (!mounted) return;
+      _showBookingSuccessDialog(booking);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _showSnackBar(e.message);
+    } catch (e) {
+      if (!mounted) return;
+      _showSnackBar(e.toString());
+    } finally {
+      if (mounted) setState(() => _isBooking = false);
+    }
   }
 
-  double get _totalPrice {
-    return widget.room.price * _nights;
+  void _showBookingSuccessDialog(Booking booking) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.check_circle,
+              color: AppTheme.successColor,
+              size: 64,
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              "Booking Berhasil!",
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              "Kode booking: ${booking.bookingCode}",
+              style: const TextStyle(color: AppTheme.textLight),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              "Total: ${Formatters.rupiah(booking.totalPrice)}",
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: AppTheme.primaryColor,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              "Status: ${booking.status.label}",
+              style: TextStyle(
+                color: booking.status == BookingStatus.confirmed
+                    ? AppTheme.successColor
+                    : AppTheme.warningColor,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx); // tutup dialog
+                Navigator.pop(context); // kembali ke home
+              },
+              child: const Text("Lihat Booking Saya"),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: AppTheme.dangerColor),
+    );
   }
 
   @override
@@ -62,14 +154,19 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
-              background: Image.network(
-                widget.room.imageUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  color: Colors.grey.shade300,
-                  child: const Icon(Icons.hotel, size: 64),
-                ),
-              ),
+              background: widget.room.imageUrl.isNotEmpty
+                  ? Image.network(
+                      widget.room.imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        color: Colors.grey.shade300,
+                        child: const Icon(Icons.hotel, size: 64),
+                      ),
+                    )
+                  : Container(
+                      color: Colors.grey.shade300,
+                      child: const Icon(Icons.hotel, size: 64),
+                    ),
             ),
           ),
 
@@ -79,6 +176,27 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Badge kategori
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.accentColor.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      widget.room.category,
+                      style: const TextStyle(
+                        color: AppTheme.accentColor,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+
                   // Title & Rating
                   Text(
                     widget.room.name,
@@ -98,14 +216,14 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(width: 16),
-                      Icon(
+                      const Icon(
                         Icons.people_outline,
                         size: 18,
                         color: AppTheme.textLight,
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        "${widget.room.capacity} Tamu",
+                        "${widget.room.capacity} Tamu Maks",
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],
@@ -119,12 +237,38 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                       const SizedBox(width: 12),
                       _buildInfoCard(
                         Icons.square_foot,
-                        "${widget.room.size} m²",
+                        "${widget.room.size.toInt()} m²",
                       ),
                       const SizedBox(width: 12),
                       _buildInfoCard(
                         Icons.people,
                         "${widget.room.capacity} Orang",
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Availability badge
+                  Row(
+                    children: [
+                      Icon(
+                        widget.room.isAvailable
+                            ? Icons.check_circle_outline
+                            : Icons.cancel_outlined,
+                        color: widget.room.isAvailable
+                            ? AppTheme.successColor
+                            : AppTheme.dangerColor,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        widget.room.isAvailable ? "Tersedia" : "Tidak Tersedia",
+                        style: TextStyle(
+                          color: widget.room.isAvailable
+                              ? AppTheme.successColor
+                              : AppTheme.dangerColor,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ],
                   ),
@@ -214,6 +358,29 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                   ),
                   const SizedBox(height: 16),
 
+                  // Duration info
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.backgroundColor,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: Text(
+                        "$_nights malam",
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.primaryColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
                   // Guest Count
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -250,7 +417,7 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 100), // Space for bottom bar
+                  const SizedBox(height: 100),
                 ],
               ),
             ),
@@ -277,10 +444,13 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
               children: [
                 Text(
                   "Total ($_nights malam)",
-                  style: TextStyle(fontSize: 12, color: AppTheme.textLight),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.textLight,
+                  ),
                 ),
                 Text(
-                  "Rp ${_formatPrice(_totalPrice)}",
+                  Formatters.rupiah(_totalPrice),
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -291,21 +461,29 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
             ),
             const Spacer(),
             ElevatedButton(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text("Booking berhasil dibuat!"),
-                    backgroundColor: AppTheme.successColor,
-                  ),
-                );
-              },
+              onPressed: (!widget.room.isAvailable || _isBooking)
+                  ? null
+                  : _handleBooking,
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 32,
                   vertical: 16,
                 ),
               ),
-              child: const Text("Booking Sekarang"),
+              child: _isBooking
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(
+                      widget.room.isAvailable
+                          ? "Booking Sekarang"
+                          : "Tidak Tersedia",
+                    ),
             ),
           ],
         ),
@@ -343,17 +521,31 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
         decoration: BoxDecoration(
           color: AppTheme.backgroundColor,
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade300),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              style: TextStyle(fontSize: 12, color: AppTheme.textLight),
+            Row(
+              children: [
+                const Icon(
+                  Icons.calendar_today,
+                  size: 14,
+                  color: AppTheme.textLight,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.textLight,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(
-              "${date.day}/${date.month}/${date.year}",
+              Formatters.date(date),
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
           ],
@@ -424,27 +616,34 @@ class _RoomDetailScreenState extends State<RoomDetailScreen> {
       initialDate: isCheckIn ? _checkIn : _checkOut,
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 365)),
+      builder: (ctx, child) => Theme(
+        data: Theme.of(ctx).copyWith(
+          colorScheme: const ColorScheme.light(primary: AppTheme.primaryColor),
+        ),
+        child: child!,
+      ),
     );
     if (date != null) {
       setState(() {
         if (isCheckIn) {
           _checkIn = date;
-          if (_checkOut.isBefore(_checkIn)) {
+          if (_checkOut.isBefore(_checkIn) ||
+              _checkOut.isAtSameMomentAs(_checkIn)) {
             _checkOut = _checkIn.add(const Duration(days: 1));
           }
         } else {
-          _checkOut = date;
+          if (date.isAfter(_checkIn)) {
+            _checkOut = date;
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text("Check-out harus setelah check-in"),
+                backgroundColor: AppTheme.dangerColor,
+              ),
+            );
+          }
         }
       });
     }
-  }
-
-  String _formatPrice(double price) {
-    return price
-        .toStringAsFixed(0)
-        .replaceAllMapped(
-          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-          (Match m) => '${m[1]}.',
-        );
   }
 }

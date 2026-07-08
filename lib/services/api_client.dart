@@ -136,7 +136,8 @@ class ApiClient {
     final message = decoded['message'] as String? ?? '';
 
     if (res.statusCode >= 200 && res.statusCode < 300 && success) {
-      return decoded['data'];
+      final data = decoded['data'];
+      return data;
     }
 
     Map<String, List<String>>? parsedErrors;

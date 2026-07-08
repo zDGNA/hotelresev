@@ -73,9 +73,20 @@ class AuthService {
   }
 
   Future<User> _saveSessionFromAuthResponse(dynamic data) async {
+    if (data == null) {
+      throw ApiException('Response tidak valid dari server.');
+    }
     final map = data as Map<String, dynamic>;
+
+    if (map['user'] == null) {
+      throw ApiException('Data user tidak ditemukan dalam response.');
+    }
+    if (map['token'] == null) {
+      throw ApiException('Token tidak ditemukan dalam response.');
+    }
+
     final user = User.fromJson(map['user'] as Map<String, dynamic>);
-    final token = map['token']?.toString() ?? '';
+    final token = map['token'].toString();
     await SessionManager.instance.saveSession(token: token, user: user);
     return user;
   }
